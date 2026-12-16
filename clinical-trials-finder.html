@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free ClinicalTrials.gov Recruiting Biotech &amp; Pharma Trial Finder (CSV Export)</title>
+  <meta name="description" content="Search recruiting NIH ClinicalTrials.gov studies live by condition or drug, complete with sponsor, phase, enrollment count, and NCT links. Export CSV or JSON free." />
+  <link rel="canonical" href="https://alexgootvn4-0605.github.io/devintel-free-tools/clinical-trials-finder.html" />
+  <link rel="stylesheet" href="assets/app.css" />
+</head>
+<body>
+  <nav id="topNav" class="nav"></nav>
+  <main class="wrap">
+    <h1>NIH ClinicalTrials.gov Recruiting Trials Finder</h1>
+    <p class="lead">Query live clinical trial pipelines from the official ClinicalTrials.gov v2 API by condition, drug, or sponsor and export directly to CSV/JSON.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <input id="cond" value="oncology" placeholder="Condition or therapy (e.g. oncology, obesity, alzheimer, diabetes)" style="flex:1; min-width:240px;" />
+        <select id="statusSel">
+          <option value="RECRUITING">Recruiting Only</option>
+          <option value="ACTIVE_NOT_RECRUITING">Active, Not Recruiting</option>
+          <option value="COMPLETED">Completed</option>
+        </select>
+        <button id="searchBtn" type="button">Search Trials</button>
+        <button id="csvBtn" type="button" class="sec">Export CSV</button>
+        <button id="jsonBtn" type="button" class="sec">Export JSON</button>
+      </div>
+      <div class="status-bar"><span id="status">Loading recruiting trials...</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>NCT ID</th><th>Study Title</th><th>Sponsor</th><th>Phase</th><th>Enrollment</th><th>Status</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <section class="cta-box">
+      <div>
+        <h2>Need Investigator Emails, Trial Site Contacts &amp; Automated API Feeds?</h2>
+        <p>Use our Enterprise Risk &amp; Biotech API on RapidAPI ($29–$79/mo) or schedule automated runs via our Apify ClinicalTrials Actor.</p>
+      </div>
+      <div class="cta-actions">
+        <a class="btn teal" href="https://rapidapi.com/NguyenHuy-4D7dNhNGk/api/devintel-cybersec-clinical-trials-fda-regtech-api" target="_blank" rel="noopener">RapidAPI Enterprise API</a>
+        <a class="btn" href="https://apify.com/thoughtful_jujube_nf1" target="_blank" rel="noopener">Apify ClinicalTrials Actor</a>
+      </div>
+    </section>
+  </main>
+  <footer>DevIntel Free Tools &middot; Live NIH ClinicalTrials.gov v2 API</footer>
+  <script src="assets/common.js"></script>
+  <script>
+    DevIntel.renderNav('trials');
+    let rows = [];
+    async function search() {
+      const cond = document.getElementById('cond').value.trim();
+      const st = document.getElementById('statusSel').value;
+      document.getElementById('status').textContent = 'Querying ClinicalTrials.gov v2...';
+      try {
+        const url = `https://clinicaltrials.gov/api/v2/studies?query.cond=${encodeURIComponent(cond)}&filter.overallStatus=${encodeURIComponent(st)}&pageSize=50`;
+        const r = await fetch(url);
+        const data = await r.json();
+        rows = (data.studies || []).map(s => {
+          const p = s.protocolSection || {};
+          return {
+            nctId: p.identificationModule?.nctId || '',
+            title: p.identificationModule?.briefTitle || '',
+            sponsor: p.sponsorCollaboratorsModule?.leadSponsor?.name || '',
+            phases: (p.designModule?.phases || []).join(', ') || 'N/A',
+            enrollment: p.designModule?.enrollmentInfo?.count || 0,
+            status: p.statusModule?.overallStatus || '',
+            url: `https://clinicaltrials.gov/study/${p.identificationModule?.nctId || ''}`
+          };
+        });
+        document.getElementById('status').textContent = `Loaded ${rows.length} studies matching "${cond}".`;
+        document.getElementById('tbody').innerHTML = rows.map(x => `
+          <tr>
+            <td class="mono"><a href="${DevIntel.esc(x.url)}" target="_blank" rel="noopener">${DevIntel.esc(x.nctId)}</a></td>
+            <td>${DevIntel.esc(x.title)}</td>
+            <td><strong>${DevIntel.esc(x.sponsor)}</strong></td>
+            <td class="mono">${DevIntel.esc(x.phases)}</td>
+            <td class="mono">${x.enrollment}</td>
+            <td><span class="badge green">${DevIntel.esc(x.status)}</span></td>
+          </tr>`).join('');
+      } catch (e) {
+        document.getElementById('status').textContent = 'Error: ' + e.message;
+      }
+    }
+    document.getElementById('searchBtn').onclick = search;
+    document.getElementById('csvBtn').onclick = () => DevIntel.exportCSV('clinical-trials.csv', rows);
+    document.getElementById('jsonBtn').onclick = () => DevIntel.exportJSON('clinical-trials.json', rows);
+    search();
+  </script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free Hacker News Show HN &amp; Breakout GitHub Repo Velocity Scout</title>
+  <meta name="description" content="Discover latest Show HN startup launches and breakout GitHub repositories ranked by stars-per-day velocity. Free live browser scout with instant CSV/JSON export." />
+  <link rel="canonical" href="https://alexgootvn4-0605.github.io/devintel-free-tools/hn-github-scout.html" />
+  <link rel="stylesheet" href="assets/app.css" />
+</head>
+<body>
+  <nav id="topNav" class="nav"></nav>
+  <main class="wrap">
+    <h1>Hacker News Show HN &amp; Breakout GitHub Repo Scout</h1>
+    <p class="lead">Track new developer products launching on Show HN and fast-growing open-source GitHub repositories created in the last 30 days sorted by star velocity.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <select id="mode">
+          <option value="github">GitHub Breakout Repos (Last 30 Days)</option>
+          <option value="hn">Show HN Latest Launches</option>
+        </select>
+        <input id="q" value="ai agent" placeholder="Keyword / topic (e.g. mcp, ai agent, rust, scraper)" style="flex:1; min-width:220px;" />
+        <button id="goBtn" type="button">Scout Live</button>
+        <button id="csvBtn" type="button" class="sec">Export CSV</button>
+        <button id="jsonBtn" type="button" class="sec">Export JSON</button>
+      </div>
+      <div class="status-bar"><span id="status">Scanning live breakout GitHub repos...</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <section class="cta-box">
+      <div>
+        <h2>Need Automated OSS, AI Papers, WordPress &amp; Remote Jobs Intelligence?</h2>
+        <p>Subscribe to our RapidAPI OSS/AI/Jobs Gateway ($19/mo) or grab our complete Cloudflare + RapidAPI TypeScript Starter Kit on Gumroad.</p>
+      </div>
+      <div class="cta-actions">
+        <a class="btn teal" href="https://rapidapi.com/NguyenHuy-4D7dNhNGk/api/devintel-oss-ai-papers-wordpress-remote-jobs-api" target="_blank" rel="noopener">RapidAPI OSS/AI API</a>
+        <a class="btn sec" href="https://gootventure.gumroad.com/l/ggydczk" target="_blank" rel="noopener">RapidAPI + CF Starter Kit ($29)</a>
+      </div>
+    </section>
+  </main>
+  <footer>DevIntel Free Tools &middot; Live GitHub Search &amp; HN Algolia APIs</footer>
+  <script src="assets/common.js"></script>
+  <script>
+    DevIntel.renderNav('hn');
+    let rows = [];
+    async function run() {
+      const mode = document.getElementById('mode').value;
+      const q = document.getElementById('q').value.trim();
+      document.getElementById('status').textContent = 'Querying live developer feeds...';
+      try {
+        if (mode === 'github') {
+          const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+          const query = `${q ? q + ' ' : ''}created:>=${since}`;
+          const r = await fetch(`https://api.github.com/search/repositories?q=${encodeURIComponent(query)}&sort=stars&order=desc&per_page=30`);
+          const data = await r.json();
+          rows = (data.items || []).map(repo => {
+            const ageDays = Math.max(1, (Date.now() - new Date(repo.created_at).getTime()) / 86400000);
+            return {
+              repo: repo.full_name,
+              language: repo.language || 'N/A',
+              stars: repo.stargazers_count,
+              starsPerDay: Number((repo.stargazers_count / ageDays).toFixed(1)),
+              description: (repo.description || '').slice(0, 140),
+              url: repo.html_url
+            };
+          });
+          document.getElementById('thead').innerHTML = '<tr><th>Repository</th><th>Language</th><th>Stars</th><th>Stars/Day</th><th>Description</th></tr>';
+          document.getElementById('tbody').innerHTML = rows.map(x => `
+            <tr>
+              <td class="mono"><a href="${DevIntel.esc(x.url)}" target="_blank" rel="noopener">${DevIntel.esc(x.repo)}</a></td>
+              <td><span class="badge">${DevIntel.esc(x.language)}</span></td>
+              <td class="mono">${x.stars.toLocaleString()}</td>
+              <td class="mono" style="color:var(--green); font-weight:700;">+${x.starsPerDay}/d</td>
+              <td style="color:var(--muted)">${DevIntel.esc(x.description)}</td>
+            </tr>`).join('');
+        } else {
+          const r = await fetch(`https://hn.algolia.com/api/v1/search_by_date?tags=show_hn&query=${encodeURIComponent(q)}&hitsPerPage=40`);
+          const data = await r.json();
+          rows = (data.hits || []).map(h => ({
+            title: h.title || '',
+            author: h.author || '',
+            points: h.points || 0,
+            comments: h.num_comments || 0,
+            createdAt: (h.created_at || '').slice(0, 10),
+            url: h.url || `https://news.ycombinator.com/item?id=${h.objectID}`
+          }));
+          document.getElementById('thead').innerHTML = '<tr><th>Launch Title</th><th>Author</th><th>Points</th><th>Comments</th><th>Date</th></tr>';
+          document.getElementById('tbody').innerHTML = rows.map(x => `
+            <tr>
+              <td><a href="${DevIntel.esc(x.url)}" target="_blank" rel="noopener"><strong>${DevIntel.esc(x.title)}</strong></a></td>
+              <td class="mono">${DevIntel.esc(x.author)}</td>
+              <td class="mono">${x.points}</td>
+              <td class="mono">${x.comments}</td>
+              <td class="mono">${DevIntel.esc(x.createdAt)}</td>
+            </tr>`).join('');
+        }
+        document.getElementById('status').textContent = `Loaded ${rows.length} live results.`;
+      } catch (e) {
+        document.getElementById('status').textContent = 'Error: ' + e.message;
+      }
+    }
+    document.getElementById('goBtn').onclick = run;
+    document.getElementById('mode').onchange = run;
+    document.getElementById('csvBtn').onclick = () => DevIntel.exportCSV(`${document.getElementById('mode').value}-scout.csv`, rows);
+    document.getElementById('jsonBtn').onclick = () => DevIntel.exportJSON(`${document.getElementById('mode').value}-scout.json`, rows);
+    run();
+  </script>
+</body>
+</html>

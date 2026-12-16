@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://alexgootvn4-0605.github.io/devintel-free-tools/sitemap.xml

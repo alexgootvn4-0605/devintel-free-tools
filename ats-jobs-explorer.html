@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free Greenhouse &amp; Lever ATS Jobs Explorer &amp; CSV Scraper</title>
+  <meta name="description" content="Query live open jobs directly from any company's Greenhouse or Lever ATS board (Stripe, Anthropic, Coinbase, Figma, Palantir) and export clean CSV/JSON free." />
+  <link rel="canonical" href="https://alexgootvn4-0605.github.io/devintel-free-tools/ats-jobs-explorer.html" />
+  <link rel="stylesheet" href="assets/app.css" />
+</head>
+<body>
+  <nav id="topNav" class="nav"></nav>
+  <main class="wrap">
+    <h1>Greenhouse &amp; Lever ATS Jobs Explorer</h1>
+    <p class="lead">Pull live job postings straight from any company's public Greenhouse or Lever ATS endpoint with keyword/location filtering and 1-click CSV export.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <select id="ats">
+          <option value="greenhouse">Greenhouse</option>
+          <option value="lever">Lever</option>
+        </select>
+        <input id="slug" value="stripe" placeholder="Company board slug (e.g. stripe, anthropic, figma)" style="min-width:220px;" />
+        <input id="kw" placeholder="Filter title/location (e.g. engineer, remote)" style="flex:1; min-width:200px;" />
+        <button id="fetchBtn" type="button">Fetch Live Jobs</button>
+        <button id="csvBtn" type="button" class="sec">Export CSV</button>
+        <button id="jsonBtn" type="button" class="sec">Export JSON</button>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap; font-size:12.5px;">
+        <span style="color:var(--muted)">Quick presets:</span>
+        <button type="button" class="sec" style="padding:4px 9px; font-size:12px;" onclick="preset('greenhouse','stripe')">Stripe (GH)</button>
+        <button type="button" class="sec" style="padding:4px 9px; font-size:12px;" onclick="preset('greenhouse','anthropic')">Anthropic (GH)</button>
+        <button type="button" class="sec" style="padding:4px 9px; font-size:12px;" onclick="preset('greenhouse','coinbase')">Coinbase (GH)</button>
+        <button type="button" class="sec" style="padding:4px 9px; font-size:12px;" onclick="preset('greenhouse','figma')">Figma (GH)</button>
+        <button type="button" class="sec" style="padding:4px 9px; font-size:12px;" onclick="preset('lever','palantir')">Palantir (Lever)</button>
+      </div>
+      <div class="status-bar"><span id="status">Ready.</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Title</th><th>Location</th><th>Department / Team</th><th>Updated</th><th>Apply</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <section class="cta-box">
+      <div>
+        <h2>Need 6 ATS Platforms Across 50+ Companies With Salary Parsing?</h2>
+        <p>Our live Apify Multi-ATS Jobs Actor scrapes Greenhouse, Ashby, Lever, SmartRecruiters, Workable &amp; Recruitee on schedule for $0.003/job.</p>
+      </div>
+      <div class="cta-actions">
+        <a class="btn" href="https://apify.com/thoughtful_jujube_nf1/ats-jobs-intelligence" target="_blank" rel="noopener">Run Multi-ATS Apify Actor</a>
+        <a class="btn sec" href="https://gootventure.gumroad.com/l/shsbm" target="_blank" rel="noopener">Apify TypeScript Starter Kit ($19)</a>
+      </div>
+    </section>
+  </main>
+  <footer>DevIntel Free Tools &middot; Live public ATS JSON endpoints</footer>
+  <script src="assets/common.js"></script>
+  <script>
+    DevIntel.renderNav('ats');
+    let rows = [], filtered = [];
+    function preset(ats, slug) {
+      document.getElementById('ats').value = ats;
+      document.getElementById('slug').value = slug;
+      fetchJobs();
+    }
+    async function fetchJobs() {
+      const ats = document.getElementById('ats').value;
+      const slug = document.getElementById('slug').value.trim().toLowerCase();
+      if (!slug) return;
+      document.getElementById('status').textContent = `Fetching ${ats}/${slug}...`;
+      try {
+        if (ats === 'greenhouse') {
+          const r = await fetch(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs`);
+          if (!r.ok) throw new Error(`HTTP ${r.status} — check Greenhouse board slug`);
+          const data = await r.json();
+          rows = (data.jobs || []).map(j => ({
+            ats: 'greenhouse',
+            company: slug,
+            title: j.title,
+            location: j.location?.name || '',
+            department: (j.departments || []).map(d => d.name).join(', '),
+            updatedAt: (j.updated_at || '').slice(0, 10),
+            url: j.absolute_url
+          }));
+        } else {
+          const r = await fetch(`https://api.lever.co/v0/postings/${encodeURIComponent(slug)}?mode=json`);
+          if (!r.ok) throw new Error(`HTTP ${r.status} — check Lever company slug`);
+          const data = await r.json();
+          rows = (Array.isArray(data) ? data : []).map(j => ({
+            ats: 'lever',
+            company: slug,
+            title: j.text,
+            location: j.categories?.location || '',
+            department: [j.categories?.department, j.categories?.team].filter(Boolean).join(' / '),
+            updatedAt: j.createdAt ? new Date(j.createdAt).toISOString().slice(0, 10) : '',
+            url: j.hostedUrl
+          }));
+        }
+        render();
+      } catch (e) {
+        document.getElementById('status').textContent = 'Error: ' + e.message;
+        document.getElementById('tbody').innerHTML = '';
+      }
+    }
+    function render() {
+      const kw = document.getElementById('kw').value.trim().toLowerCase();
+      filtered = kw ? rows.filter(r => `${r.title} ${r.location} ${r.department}`.toLowerCase().includes(kw)) : rows;
+      document.getElementById('status').textContent = `Loaded ${rows.length} jobs · showing ${Math.min(filtered.length, 150)} of ${filtered.length} matches.`;
+      document.getElementById('tbody').innerHTML = filtered.slice(0, 150).map(r => `
+        <tr>
+          <td><strong>${DevIntel.esc(r.title)}</strong></td>
+          <td>${DevIntel.esc(r.location)}</td>
+          <td>${DevIntel.esc(r.department)}</td>
+          <td class="mono">${DevIntel.esc(r.updatedAt)}</td>
+          <td><a href="${DevIntel.esc(r.url)}" target="_blank" rel="noopener">Open &rarr;</a></td>
+        </tr>`).join('');
+    }
+    document.getElementById('fetchBtn').onclick = fetchJobs;
+    document.getElementById('kw').oninput = render;
+    document.getElementById('csvBtn').onclick = () => DevIntel.exportCSV(`${document.getElementById('slug').value}-jobs.csv`, filtered);
+    document.getElementById('jsonBtn').onclick = () => DevIntel.exportJSON(`${document.getElementById('slug').value}-jobs.json`, filtered);
+    fetchJobs();
+  </script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free openFDA Drug Recalls &amp; US Federal Register Live Compliance Monitor</title>
+  <meta name="description" content="Search openFDA Class I/II/III drug recalls and live US Federal Register rules, notices, and executive orders. Free browser monitor with instant CSV/JSON export." />
+  <link rel="canonical" href="https://alexgootvn4-0605.github.io/devintel-free-tools/fda-regtech-monitor.html" />
+  <link rel="stylesheet" href="assets/app.css" />
+</head>
+<body>
+  <nav id="topNav" class="nav"></nav>
+  <main class="wrap">
+    <h1>openFDA Drug Recalls &amp; US Federal Register Monitor</h1>
+    <p class="lead">Track official openFDA pharmaceutical recall enforcement reports and live US Federal Register agency regulations in one free browser workspace.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <select id="feed">
+          <option value="fda">openFDA Drug Enforcement Recalls</option>
+          <option value="fedreg">US Federal Register Rules &amp; Notices</option>
+        </select>
+        <input id="q" placeholder="Optional keyword (e.g. insulin, SEC, FDA, Class I, AI)" style="flex:1; min-width:220px;" />
+        <button id="goBtn" type="button">Fetch Live Feed</button>
+        <button id="csvBtn" type="button" class="sec">Export CSV</button>
+        <button id="jsonBtn" type="button" class="sec">Export JSON</button>
+      </div>
+      <div class="status-bar"><span id="status">Loading openFDA recalls...</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead id="thead"></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <section class="cta-box">
+      <div>
+        <h2>Monitor FDA Recalls, Federal Register, CISA KEV &amp; Clinical Trials Via API</h2>
+        <p>Unified compliance intelligence REST API on RapidAPI Hub ($29–$79/mo) with Cloudflare Edge caching and zero setup.</p>
+      </div>
+      <div class="cta-actions">
+        <a class="btn teal" href="https://rapidapi.com/NguyenHuy-4D7dNhNGk/api/devintel-cybersec-clinical-trials-fda-regtech-api" target="_blank" rel="noopener">RapidAPI Enterprise Risk API</a>
+        <a class="btn sec" href="https://gootventure.gumroad.com/l/ggydczk" target="_blank" rel="noopener">Build Your Own RapidAPI Gateway ($29)</a>
+      </div>
+    </section>
+  </main>
+  <footer>DevIntel Free Tools &middot; Official openFDA &amp; FederalRegister.gov APIs</footer>
+  <script src="assets/common.js"></script>
+  <script>
+    DevIntel.renderNav('fda');
+    let rows = [];
+    async function run() {
+      const feed = document.getElementById('feed').value;
+      const q = document.getElementById('q').value.trim();
+      document.getElementById('status').textContent = 'Fetching live compliance feed...';
+      try {
+        if (feed === 'fda') {
+          const qs = q ? `&search=${encodeURIComponent(q)}` : '';
+          const r = await fetch(`https://api.fda.gov/drug/enforcement.json?sort=report_date:desc&limit=50${qs}`);
+          const data = await r.json();
+          rows = (data.results || []).map(x => ({
+            recallNumber: x.recall_number || '',
+            classification: x.classification || '',
+            firm: x.recalling_firm || '',
+            reportDate: x.report_date || '',
+            reason: x.reason_for_recall || '',
+            product: (x.product_description || '').slice(0, 140)
+          }));
+          document.getElementById('thead').innerHTML = '<tr><th>Recall #</th><th>Class</th><th>Firm</th><th>Date</th><th>Reason</th><th>Product</th></tr>';
+          document.getElementById('tbody').innerHTML = rows.map(x => `
+            <tr>
+              <td class="mono">${DevIntel.esc(x.recallNumber)}</td>
+              <td><span class="badge ${x.classification === 'Class I' ? 'red' : 'amber'}">${DevIntel.esc(x.classification)}</span></td>
+              <td><strong>${DevIntel.esc(x.firm)}</strong></td>
+              <td class="mono">${DevIntel.esc(x.reportDate)}</td>
+              <td>${DevIntel.esc(x.reason)}</td>
+              <td style="color:var(--muted)">${DevIntel.esc(x.product)}</td>
+            </tr>`).join('');
+        } else {
+          const qs = q ? `&conditions[term]=${encodeURIComponent(q)}` : '';
+          const r = await fetch(`https://www.federalregister.gov/api/v1/documents.json?per_page=50${qs}`);
+          const data = await r.json();
+          rows = (data.results || []).map(d => ({
+            docNumber: d.document_number || '',
+            type: d.type || '',
+            pubDate: d.publication_date || '',
+            agencies: (d.agencies || []).map(a => a.name).join(', '),
+            title: d.title || '',
+            url: d.html_url || ''
+          }));
+          document.getElementById('thead').innerHTML = '<tr><th>Doc #</th><th>Type</th><th>Date</th><th>Agencies</th><th>Title</th></tr>';
+          document.getElementById('tbody').innerHTML = rows.map(x => `
+            <tr>
+              <td class="mono"><a href="${DevIntel.esc(x.url)}" target="_blank" rel="noopener">${DevIntel.esc(x.docNumber)}</a></td>
+              <td><span class="badge">${DevIntel.esc(x.type)}</span></td>
+              <td class="mono">${DevIntel.esc(x.pubDate)}</td>
+              <td>${DevIntel.esc(x.agencies)}</td>
+              <td>${DevIntel.esc(x.title)}</td>
+            </tr>`).join('');
+        }
+        document.getElementById('status').textContent = `Loaded ${rows.length} live records.`;
+      } catch (e) {
+        document.getElementById('status').textContent = 'Error: ' + e.message;
+      }
+    }
+    document.getElementById('goBtn').onclick = run;
+    document.getElementById('feed').onchange = run;
+    document.getElementById('csvBtn').onclick = () => DevIntel.exportCSV(`${document.getElementById('feed').value}-monitor.csv`, rows);
+    document.getElementById('jsonBtn').onclick = () => DevIntel.exportJSON(`${document.getElementById('feed').value}-monitor.json`, rows);
+    run();
+  </script>
+</body>
+</html>

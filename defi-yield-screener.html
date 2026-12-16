@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Free DeFi Stablecoin &amp; Yield Pool APY Screener (DefiLlama CSV Export)</title>
+  <meta name="description" content="Screen 15,000+ live DeFi yield pools from DefiLlama by chain, stablecoin-only toggle, minimum TVL, and APY. Export filtered DeFi yields to CSV or JSON free." />
+  <link rel="canonical" href="https://alexgootvn4-0605.github.io/devintel-free-tools/defi-yield-screener.html" />
+  <link rel="stylesheet" href="assets/app.css" />
+</head>
+<body>
+  <nav id="topNav" class="nav"></nav>
+  <main class="wrap">
+    <h1>DeFi Stablecoin &amp; Pool Yield Screener</h1>
+    <p class="lead">Filter live DefiLlama yield pools by blockchain, stablecoin safety flag, minimum TVL, and APY range with 1-click CSV export.</p>
+
+    <div class="panel">
+      <div class="controls">
+        <input id="q" placeholder="Chain or symbol (Ethereum, Arbitrum, Solana, USDC...)" style="flex:1; min-width:220px;" />
+        <input id="minTvl" type="number" value="1000000" placeholder="Min TVL (USD)" style="width:150px;" />
+        <select id="stable">
+          <option value="true">Stablecoins Only</option>
+          <option value="all">All Pools</option>
+        </select>
+        <button id="applyBtn" type="button">Filter Pools</button>
+        <button id="csvBtn" type="button" class="sec">Export CSV</button>
+        <button id="jsonBtn" type="button" class="sec">Export JSON</button>
+      </div>
+      <div class="status-bar"><span id="status">Loading live DefiLlama pools...</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Protocol</th><th>Chain</th><th>Symbol</th><th>TVL (USD)</th><th>APY %</th><th>Base / Reward</th><th>Stablecoin</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <section class="cta-box">
+      <div>
+        <h2>Automate DeFi Yields + DexScreener Trending + SEC Filings in One API</h2>
+        <p>Query edge-cached JSON endpoints on RapidAPI Hub starting at $0/mo Free tier or $19/mo Pro.</p>
+      </div>
+      <div class="cta-actions">
+        <a class="btn teal" href="https://rapidapi.com/NguyenHuy-4D7dNhNGk/api/devintel-startup-defi-hiring-sec-api" target="_blank" rel="noopener">RapidAPI Startup/DeFi/SEC</a>
+        <a class="btn" href="https://apify.com/thoughtful_jujube_nf1" target="_blank" rel="noopener">Apify DeFi Actor</a>
+      </div>
+    </section>
+  </main>
+  <footer>DevIntel Free Tools &middot; Live DefiLlama yields feed</footer>
+  <script src="assets/common.js"></script>
+  <script>
+    DevIntel.renderNav('defi');
+    let pools = [], filtered = [];
+    async function load() {
+      try {
+        const res = await fetch('https://yields.llama.fi/pools');
+        const json = await res.json();
+        pools = (json.data || []).filter(p => typeof p.apy === 'number' && p.apy > 0 && p.apy < 500);
+        apply();
+      } catch (e) {
+        document.getElementById('status').textContent = 'Error loading pools: ' + e.message;
+      }
+    }
+    function apply() {
+      const q = document.getElementById('q').value.trim().toLowerCase();
+      const minTvl = Number(document.getElementById('minTvl').value) || 0;
+      const stableOnly = document.getElementById('stable').value === 'true';
+      filtered = pools
+        .filter(p => (p.tvlUsd || 0) >= minTvl)
+        .filter(p => !stableOnly || p.stablecoin === true)
+        .filter(p => !q || `${p.chain} ${p.project} ${p.symbol}`.toLowerCase().includes(q))
+        .sort((a, b) => (b.apy || 0) - (a.apy || 0))
+        .map(p => ({
+          project: p.project,
+          chain: p.chain,
+          symbol: p.symbol,
+          tvlUsd: Math.round(p.tvlUsd || 0),
+          apy: Number((p.apy || 0).toFixed(2)),
+          apyBase: Number((p.apyBase || 0).toFixed(2)),
+          apyReward: Number((p.apyReward || 0).toFixed(2)),
+          stablecoin: !!p.stablecoin
+        }));
+      document.getElementById('status').textContent = `Showing top ${Math.min(filtered.length, 100)} of ${filtered.length} pools (sorted by APY).`;
+      document.getElementById('tbody').innerHTML = filtered.slice(0, 100).map(p => `
+        <tr>
+          <td><strong>${DevIntel.esc(p.project)}</strong></td>
+          <td>${DevIntel.esc(p.chain)}</td>
+          <td class="mono">${DevIntel.esc(p.symbol)}</td>
+          <td class="mono">$${p.tvlUsd.toLocaleString()}</td>
+          <td class="mono" style="color:var(--green); font-weight:700;">${p.apy}%</td>
+          <td class="mono">${p.apyBase}% / ${p.apyReward}%</td>
+          <td>${p.stablecoin ? '<span class="badge green">Yes</span>' : 'No'}</td>
+        </tr>`).join('');
+    }
+    document.getElementById('applyBtn').onclick = apply;
+    document.getElementById('q').oninput = apply;
+    document.getElementById('stable').onchange = apply;
+    document.getElementById('csvBtn').onclick = () => DevIntel.exportCSV('defi-yields.csv', filtered.slice(0, 1000));
+    document.getElementById('jsonBtn').onclick = () => DevIntel.exportJSON('defi-yields.json', filtered.slice(0, 1000));
+    load();
+  </script>
+</body>
+</html>
